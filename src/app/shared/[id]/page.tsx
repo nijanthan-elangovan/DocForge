@@ -57,7 +57,7 @@ export default function SharedDocPage({
   if (loading) {
     return (
       <div className="min-h-screen flex items-center justify-center">
-        <div className="ambient-glow" />
+        
         <div className="relative z-10 text-center">
           <Loader2 className="h-6 w-6 text-primary animate-spin mx-auto" />
           <p className="text-sm text-muted-foreground mt-3">
@@ -71,7 +71,7 @@ export default function SharedDocPage({
   if (error || !doc) {
     return (
       <div className="min-h-screen flex items-center justify-center">
-        <div className="ambient-glow" />
+        
         <div className="relative z-10 text-center">
           <p className="text-base text-muted-foreground mb-4">
             Document not found
@@ -89,7 +89,7 @@ export default function SharedDocPage({
 
   return (
     <>
-      <div className="ambient-glow" />
+      
       <div className="relative z-10 min-h-screen flex flex-col">
         <header className="sticky top-0 z-40 border-b bg-background/80 backdrop-blur-lg">
           <div className="flex h-14 items-center justify-between px-4 sm:px-6">
@@ -135,7 +135,7 @@ export default function SharedDocPage({
               </div>
             </CardContent>
           </Card>
-          <p className="text-center text-[11px] text-muted-foreground/40 mt-6">
+          <p className="text-center text-xs text-muted-foreground mt-6">
             Generated with DocForge
             {doc.expiresAt && (
               <span className="block mt-1">

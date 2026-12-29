@@ -1,18 +1,11 @@
 "use client";
 
 import { useState } from "react";
-import {
-  BookOpen,
-  Users,
-  Layout,
-  Key,
-  Eye,
-  EyeOff,
-  Cpu,
-} from "lucide-react";
+import { Eye, EyeOff } from "lucide-react";
 import {
   Dialog,
   DialogContent,
+  DialogDescription,
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog";
@@ -24,21 +17,13 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import { Label } from "@/components/ui/label";
-import { Textarea } from "@/components/ui/textarea";
-import { Separator } from "@/components/ui/separator";
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Button } from "@/components/ui/button";
 import {
   DocSettings,
-  StyleGuide,
-  Audience,
-  Surface,
   Provider,
   GeminiModel,
   OpenRouterModel,
-  STYLE_GUIDE_LABELS,
-  AUDIENCE_LABELS,
-  SURFACE_LABELS,
   GEMINI_MODEL_LABELS,
   OPENROUTER_MODEL_LABELS,
 } from "@/lib/types";
@@ -65,43 +50,41 @@ export default function SettingsModal({
 
   return (
     <Dialog open={open} onOpenChange={(v) => !v && onClose()}>
-      <DialogContent className="sm:max-w-lg max-h-[85vh] overflow-y-auto gap-0 p-0">
+      <DialogContent className="sm:max-w-md max-h-[85vh] overflow-y-auto gap-0 p-0">
         <DialogHeader className="px-6 pt-6 pb-4">
-          <DialogTitle>Settings</DialogTitle>
+          <DialogTitle>Model settings</DialogTitle>
+          <DialogDescription>
+            Choose which AI provider writes your docs. Output options are on the main screen.
+          </DialogDescription>
         </DialogHeader>
 
-        <div className="px-6 pb-6 space-y-6">
-          {/* Provider */}
+        <div className="px-6 pb-6 space-y-5">
           <div className="space-y-2">
-            <Label className="text-xs text-muted-foreground uppercase tracking-wider">
-              Provider
-            </Label>
+            <Label className="text-sm">Provider</Label>
             <Tabs
               value={settings.provider}
-              onValueChange={(v) =>
-                onSettingsChange({ ...settings, provider: v as Provider })
-              }
+              onValueChange={(v) => onSettingsChange({ ...settings, provider: v as Provider })}
             >
               <TabsList className="w-full">
-                <TabsTrigger value="gemini" className="flex-1">
-                  Google Gemini
-                </TabsTrigger>
                 <TabsTrigger value="openrouter" className="flex-1">
                   OpenRouter
+                </TabsTrigger>
+                <TabsTrigger value="gemini" className="flex-1">
+                  Google Gemini
                 </TabsTrigger>
               </TabsList>
             </Tabs>
           </div>
 
-          {/* API Key */}
           <div className="space-y-2">
-            <Label className="flex items-center gap-1.5 text-xs text-muted-foreground uppercase tracking-wider">
-              <Key className="h-3 w-3" />
-              {isGemini ? "Gemini API Key" : "OpenRouter API Key"}
+            <Label htmlFor="settings-api-key" className="text-sm">
+              {isGemini ? "Gemini API key" : "OpenRouter API key"}
             </Label>
             <div className="relative">
               <input
+                id="settings-api-key"
                 type={showKey ? "text" : "password"}
+                autoComplete="off"
                 value={apiKey}
                 onChange={(e) => onApiKeyChange(e.target.value)}
                 placeholder={isGemini ? "AIza..." : "sk-or-..."}
@@ -110,39 +93,55 @@ export default function SettingsModal({
               <button
                 type="button"
                 onClick={() => setShowKey(!showKey)}
+                aria-label={showKey ? "Hide API key" : "Show API key"}
                 className="absolute right-2.5 top-1/2 -translate-y-1/2 text-muted-foreground hover:text-foreground transition-colors"
               >
-                {showKey ? (
-                  <EyeOff className="h-3.5 w-3.5" />
-                ) : (
-                  <Eye className="h-3.5 w-3.5" />
-                )}
+                {showKey ? <EyeOff className="h-3.5 w-3.5" /> : <Eye className="h-3.5 w-3.5" />}
               </button>
             </div>
-            <p className="text-[11px] text-muted-foreground/60">
-              {isGemini
-                ? "Get your key from Google AI Studio"
-                : "Get your key from openrouter.ai/keys — free models available"}
+            <p className="text-xs text-muted-foreground">
+              {isGemini ? (
+                <>
+                  Get a key from{" "}
+                  <a
+                    href="https://aistudio.google.com/apikey"
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="text-primary hover:underline underline-offset-2"
+                  >
+                    Google AI Studio
+                  </a>
+                  . Saved in this browser only.
+                </>
+              ) : (
+                <>
+                  Get a key from{" "}
+                  <a
+                    href="https://openrouter.ai/keys"
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="text-primary hover:underline underline-offset-2"
+                  >
+                    openrouter.ai/keys
+                  </a>
+                  . Free models need no credit. Saved in this browser only.
+                </>
+              )}
             </p>
           </div>
 
-          {/* Model */}
           <div className="space-y-2">
-            <Label className="flex items-center gap-1.5 text-xs text-muted-foreground uppercase tracking-wider">
-              <Cpu className="h-3 w-3" />
+            <Label htmlFor="settings-model" className="text-sm">
               Model
             </Label>
             {isGemini ? (
               <Select
                 value={settings.geminiModel}
                 onValueChange={(v) =>
-                  onSettingsChange({
-                    ...settings,
-                    geminiModel: v as GeminiModel,
-                  })
+                  onSettingsChange({ ...settings, geminiModel: v as GeminiModel })
                 }
               >
-                <SelectTrigger>
+                <SelectTrigger id="settings-model" className="w-full">
                   <SelectValue />
                 </SelectTrigger>
                 <SelectContent>
@@ -157,116 +156,24 @@ export default function SettingsModal({
               <Select
                 value={settings.openrouterModel}
                 onValueChange={(v) =>
-                  onSettingsChange({
-                    ...settings,
-                    openrouterModel: v as OpenRouterModel,
-                  })
+                  onSettingsChange({ ...settings, openrouterModel: v as OpenRouterModel })
                 }
               >
-                <SelectTrigger>
+                <SelectTrigger id="settings-model" className="w-full">
                   <SelectValue />
                 </SelectTrigger>
                 <SelectContent>
-                  {Object.entries(OPENROUTER_MODEL_LABELS).map(
-                    ([val, label]) => (
-                      <SelectItem key={val} value={val}>
-                        {label}
-                      </SelectItem>
-                    )
-                  )}
+                  {Object.entries(OPENROUTER_MODEL_LABELS).map(([val, label]) => (
+                    <SelectItem key={val} value={val}>
+                      {label}
+                    </SelectItem>
+                  ))}
                 </SelectContent>
               </Select>
             )}
-          </div>
-
-          <Separator />
-
-          {/* Style Guide */}
-          <div className="space-y-2">
-            <Label className="flex items-center gap-1.5 text-xs text-muted-foreground uppercase tracking-wider">
-              <BookOpen className="h-3 w-3" />
-              Style Guide
-            </Label>
-            <Select
-              value={settings.styleGuide}
-              onValueChange={(v) =>
-                onSettingsChange({ ...settings, styleGuide: v as StyleGuide })
-              }
-            >
-              <SelectTrigger>
-                <SelectValue />
-              </SelectTrigger>
-              <SelectContent>
-                {Object.entries(STYLE_GUIDE_LABELS).map(([val, label]) => (
-                  <SelectItem key={val} value={val}>
-                    {label}
-                  </SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
-            {settings.styleGuide === "custom" && (
-              <Textarea
-                value={settings.customStyleGuidePrompt || ""}
-                onChange={(e) =>
-                  onSettingsChange({
-                    ...settings,
-                    customStyleGuidePrompt: e.target.value,
-                  })
-                }
-                placeholder="Describe your custom style guide rules..."
-                className="resize-none h-20"
-              />
-            )}
-          </div>
-
-          {/* Audience */}
-          <div className="space-y-2">
-            <Label className="flex items-center gap-1.5 text-xs text-muted-foreground uppercase tracking-wider">
-              <Users className="h-3 w-3" />
-              Audience
-            </Label>
-            <Select
-              value={settings.audience}
-              onValueChange={(v) =>
-                onSettingsChange({ ...settings, audience: v as Audience })
-              }
-            >
-              <SelectTrigger>
-                <SelectValue />
-              </SelectTrigger>
-              <SelectContent>
-                {Object.entries(AUDIENCE_LABELS).map(([val, label]) => (
-                  <SelectItem key={val} value={val}>
-                    {label}
-                  </SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
-          </div>
-
-          {/* Surface */}
-          <div className="space-y-2">
-            <Label className="flex items-center gap-1.5 text-xs text-muted-foreground uppercase tracking-wider">
-              <Layout className="h-3 w-3" />
-              Surface
-            </Label>
-            <Select
-              value={settings.surface}
-              onValueChange={(v) =>
-                onSettingsChange({ ...settings, surface: v as Surface })
-              }
-            >
-              <SelectTrigger>
-                <SelectValue />
-              </SelectTrigger>
-              <SelectContent>
-                {Object.entries(SURFACE_LABELS).map(([val, label]) => (
-                  <SelectItem key={val} value={val}>
-                    {label}
-                  </SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
+            <p className="text-xs text-muted-foreground">
+              Free models can be slow or busy. If one fails, try another.
+            </p>
           </div>
         </div>
 

@@ -21,6 +21,13 @@ import { Badge } from "@/components/ui/badge";
 
 type InputMode = "text" | "github";
 
+const UPLOAD_EXTENSIONS = [
+  ".txt", ".md", ".mdx", ".html", ".csv", ".json", ".yaml", ".yml", ".toml", ".xml",
+  ".ts", ".tsx", ".js", ".jsx", ".mjs", ".py", ".go", ".rs", ".java", ".kt", ".rb",
+  ".php", ".cs", ".swift", ".dart", ".vue", ".svelte", ".c", ".cpp", ".h", ".hpp",
+  ".sql", ".graphql", ".prisma", ".sh",
+];
+
 interface InputAreaProps {
   rawInput: string;
   onInputChange: (input: string) => void;
@@ -61,13 +68,8 @@ export default function InputArea({ rawInput, onInputChange }: InputAreaProps) {
 
   const { getRootProps, getInputProps, isDragActive } = useDropzone({
     onDrop,
-    accept: {
-      "text/plain": [".txt"],
-      "text/markdown": [".md"],
-      "text/html": [".html"],
-      "application/json": [".json"],
-      "text/csv": [".csv"],
-    },
+    // Code files often have no registered MIME type, so match on extension too.
+    accept: { "text/*": UPLOAD_EXTENSIONS, "application/json": [".json"] },
     multiple: false,
     noClick: inputMode === "github",
     noDrag: inputMode === "github",
@@ -121,7 +123,7 @@ export default function InputArea({ rawInput, onInputChange }: InputAreaProps) {
             {hasContent && (
               <Badge
                 variant="outline"
-                className="text-[10px] font-normal text-muted-foreground/60 px-1.5 py-0"
+                className="text-xs font-normal text-muted-foreground px-1.5 py-0"
               >
                 {formatSize(rawInput.length)}
               </Badge>
@@ -135,7 +137,7 @@ export default function InputArea({ rawInput, onInputChange }: InputAreaProps) {
             <TabsList className="h-7">
               <TabsTrigger value="text" className="text-xs px-2 h-5 gap-1">
                 <FileText className="h-3 w-3" />
-                File
+                Paste / File
               </TabsTrigger>
               <TabsTrigger value="github" className="text-xs px-2 h-5 gap-1">
                 <GitFork className="h-3 w-3" />
@@ -163,6 +165,7 @@ export default function InputArea({ rawInput, onInputChange }: InputAreaProps) {
               size="icon"
               className="h-5 w-5"
               onClick={clearFile}
+              aria-label="Clear source"
             >
               <X className="h-3 w-3" />
             </Button>
@@ -186,7 +189,7 @@ export default function InputArea({ rawInput, onInputChange }: InputAreaProps) {
                 <input {...getInputProps()} />
                 <Upload
                   className={`h-5 w-5 mb-2 ${
-                    isDragActive ? "text-primary" : "text-muted-foreground/40"
+                    isDragActive ? "text-primary" : "text-muted-foreground"
                   }`}
                 />
                 <p className="text-xs text-muted-foreground">
@@ -194,8 +197,8 @@ export default function InputArea({ rawInput, onInputChange }: InputAreaProps) {
                     ? "Drop your file here..."
                     : "Drop a file or click to upload"}
                 </p>
-                <p className="text-[10px] text-muted-foreground/50 mt-1">
-                  .txt .md .html .json .csv
+                <p className="text-xs text-muted-foreground mt-1">
+                  Docs, notes, or code: .md .txt .json .ts .py .go and more
                 </p>
               </div>
             )}
@@ -245,9 +248,11 @@ export default function InputArea({ rawInput, onInputChange }: InputAreaProps) {
           <>
             <div className="flex gap-2">
               <div className="relative flex-1">
-                <GitFork className="absolute left-2.5 top-1/2 -translate-y-1/2 h-3.5 w-3.5 text-muted-foreground/40" />
+                <GitFork className="absolute left-2.5 top-1/2 -translate-y-1/2 h-3.5 w-3.5 text-muted-foreground" aria-hidden />
+                <label htmlFor="repo-url" className="sr-only">GitHub repository URL</label>
                 <input
-                  type="text"
+                  id="repo-url"
+                  type="url"
                   value={repoUrl}
                   onChange={(e) => setRepoUrl(e.target.value)}
                   onKeyDown={(e) => e.key === "Enter" && handleFetchRepo()}
@@ -272,9 +277,9 @@ export default function InputArea({ rawInput, onInputChange }: InputAreaProps) {
               </Button>
             </div>
 
-            <p className="text-[11px] text-muted-foreground/50">
-              Fetches README, config files, and directory structure from public
-              repos.
+            <p className="text-xs text-muted-foreground">
+              Fetches the README, manifest files, source code (up to 60 files), and folder
+              structure from a public repo.
             </p>
 
             {/* Collapsed preview for fetched content */}

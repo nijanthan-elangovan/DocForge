@@ -15,7 +15,7 @@ interface HeaderProps {
 
 export default function Header({ onSettingsClick, onHistoryClick }: HeaderProps) {
   return (
-    <header className="sticky top-0 z-40 border-b bg-background/80 backdrop-blur-lg">
+    <header className="sticky top-0 z-40 border-b bg-background">
       <div className="flex h-14 items-center justify-between px-4 sm:px-6">
         <div className="flex items-center gap-2.5">
           <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-primary text-primary-foreground">
@@ -25,7 +25,7 @@ export default function Header({ onSettingsClick, onHistoryClick }: HeaderProps)
             <span className="text-sm font-semibold leading-none tracking-tight">
               DocForge
             </span>
-            <span className="text-[10px] text-muted-foreground leading-none mt-0.5">
+            <span className="text-xs text-muted-foreground leading-none mt-1">
               AI Documentation Agent
             </span>
           </div>
@@ -38,6 +38,7 @@ export default function Header({ onSettingsClick, onHistoryClick }: HeaderProps)
                 variant="ghost"
                 size="icon"
                 onClick={onHistoryClick}
+                aria-label="History"
                 className="h-8 w-8"
               >
                 <History className="h-4 w-4" />
@@ -52,12 +53,13 @@ export default function Header({ onSettingsClick, onHistoryClick }: HeaderProps)
                 variant="ghost"
                 size="icon"
                 onClick={onSettingsClick}
+                aria-label="Model settings"
                 className="h-8 w-8"
               >
                 <Settings className="h-4 w-4" />
               </Button>
             </TooltipTrigger>
-            <TooltipContent>Settings</TooltipContent>
+            <TooltipContent>Model settings</TooltipContent>
           </Tooltip>
         </div>
       </div>

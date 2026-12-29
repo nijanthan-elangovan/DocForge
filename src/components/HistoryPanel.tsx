@@ -106,7 +106,7 @@ export default function HistoryPanel({
               <FileText className="h-3 w-3" />
               Articles
               {articles.length > 0 && (
-                <Badge variant="secondary" className="ml-1 text-[10px] px-1.5 py-0">
+                <Badge variant="secondary" className="ml-1 text-xs px-1.5 py-0">
                   {articles.length}
                 </Badge>
               )}
@@ -115,7 +115,7 @@ export default function HistoryPanel({
               <MessageSquare className="h-3 w-3" />
               Chats
               {chats.length > 0 && (
-                <Badge variant="secondary" className="ml-1 text-[10px] px-1.5 py-0">
+                <Badge variant="secondary" className="ml-1 text-xs px-1.5 py-0">
                   {chats.length}
                 </Badge>
               )}
@@ -131,9 +131,9 @@ export default function HistoryPanel({
           ) : tab === "articles" ? (
             articles.length === 0 ? (
               <div className="text-center py-12">
-                <FileText className="h-8 w-8 text-muted-foreground/20 mx-auto mb-2" />
+                <FileText className="h-8 w-8 text-muted-foreground/40 mx-auto mb-2" />
                 <p className="text-sm text-muted-foreground">No articles yet</p>
-                <p className="text-xs text-muted-foreground/50 mt-1">
+                <p className="text-xs text-muted-foreground mt-1">
                   Generated docs are saved for 7 days
                 </p>
               </div>
@@ -160,10 +160,10 @@ export default function HistoryPanel({
                         )}
                       </div>
                       <div className="flex flex-col items-end gap-0.5 shrink-0">
-                        <span className="text-[10px] text-muted-foreground">
+                        <span className="text-xs text-muted-foreground">
                           {timeAgo(article.created_at)}
                         </span>
-                        <span className="text-[10px] text-muted-foreground/50 flex items-center gap-0.5">
+                        <span className="text-xs text-muted-foreground flex items-center gap-0.5">
                           <Clock className="h-2.5 w-2.5" />
                           {expiresIn(article.expires_at)}
                         </span>
@@ -175,9 +175,9 @@ export default function HistoryPanel({
             )
           ) : chats.length === 0 ? (
             <div className="text-center py-12">
-              <MessageSquare className="h-8 w-8 text-muted-foreground/20 mx-auto mb-2" />
+              <MessageSquare className="h-8 w-8 text-muted-foreground/40 mx-auto mb-2" />
               <p className="text-sm text-muted-foreground">No chat sessions</p>
-              <p className="text-xs text-muted-foreground/50 mt-1">
+              <p className="text-xs text-muted-foreground mt-1">
                 Chat sessions are saved for 24 hours
               </p>
             </div>
@@ -204,10 +204,10 @@ export default function HistoryPanel({
                       )}
                     </div>
                     <div className="flex flex-col items-end gap-0.5 shrink-0">
-                      <span className="text-[10px] text-muted-foreground">
+                      <span className="text-xs text-muted-foreground">
                         {timeAgo(chat.updated_at)}
                       </span>
-                      <span className="text-[10px] text-muted-foreground/50 flex items-center gap-0.5">
+                      <span className="text-xs text-muted-foreground flex items-center gap-0.5">
                         <Clock className="h-2.5 w-2.5" />
                         {expiresIn(chat.expires_at)}
                       </span>

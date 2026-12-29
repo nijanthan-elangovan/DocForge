@@ -26,35 +26,39 @@ export const PROVIDER_LABELS: Record<Provider, string> = {
   openrouter: "OpenRouter",
 };
 
+// The "-latest" aliases follow Google's current release, so they don't go stale.
 export type GeminiModel =
-  | "gemini-2.5-flash-preview-05-20"
-  | "gemini-2.0-flash"
-  | "gemini-2.0-flash-lite"
-  | "gemini-1.5-flash"
-  | "gemini-1.5-pro";
+  | "gemini-flash-lite-latest"
+  | "gemini-flash-latest"
+  | "gemini-pro-latest"
+  | "gemini-3.8-flash"
+  | "gemini-2.5-flash";
+
+export const DEFAULT_GEMINI_MODEL: GeminiModel = "gemini-flash-lite-latest";
 
 export const GEMINI_MODEL_LABELS: Record<GeminiModel, string> = {
-  "gemini-2.5-flash-preview-05-20": "Gemini 2.5 Flash (Preview)",
-  "gemini-2.0-flash": "Gemini 2.0 Flash",
-  "gemini-2.0-flash-lite": "Gemini 2.0 Flash Lite",
-  "gemini-1.5-flash": "Gemini 1.5 Flash",
-  "gemini-1.5-pro": "Gemini 1.5 Pro",
+  "gemini-flash-lite-latest": "Gemini Flash Lite (latest)",
+  "gemini-flash-latest": "Gemini Flash (latest)",
+  "gemini-pro-latest": "Gemini Pro (latest)",
+  "gemini-3.8-flash": "Gemini 3.8 Flash",
+  "gemini-2.5-flash": "Gemini 2.5 Flash",
 };
 
 export type OpenRouterModel =
-  | "z-ai/glm-5.3:free"
   | "nvidia/nemotron-3.5-lightning:free"
-  | "prime-intellect/intellect-4:free"
   | "nvidia/nemotron-3.5-super-vl:free"
+  | "z-ai/glm-5.3:free"
+  | "prime-intellect/intellect-4:free"
   | "google/gemma-4-31b-it:free";
 
-export const DEFAULT_OPENROUTER_MODEL: OpenRouterModel = "z-ai/glm-5.3:free";
+export const DEFAULT_OPENROUTER_MODEL: OpenRouterModel = "nvidia/nemotron-3.5-lightning:free";
 
+/** In fallback order: when the chosen free model is busy, OpenRouter tries the next ones listed here. */
 export const OPENROUTER_MODEL_LABELS: Record<OpenRouterModel, string> = {
-  "z-ai/glm-5.3:free": "Z.ai GLM 5.3 (Free)",
   "nvidia/nemotron-3.5-lightning:free": "NVIDIA Nemotron 3.5 Lightning (Free)",
-  "prime-intellect/intellect-4:free": "Prime Intellect INTELLECT-4 (Free)",
   "nvidia/nemotron-3.5-super-vl:free": "NVIDIA Nemotron 3.5 Super VL (Free)",
+  "z-ai/glm-5.3:free": "Z.ai GLM 5.3 (Free)",
+  "prime-intellect/intellect-4:free": "Prime Intellect INTELLECT-4 (Free)",
   "google/gemma-4-31b-it:free": "Google Gemma 4 31B (Free)",
 };
 

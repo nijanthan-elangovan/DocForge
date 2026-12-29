@@ -1,57 +1,101 @@
 "use client";
 
-import { useState, useEffect, useCallback } from "react";
+import { useState, useEffect, useCallback, useRef } from "react";
 import { Toaster } from "react-hot-toast";
 import toast from "react-hot-toast";
-import { Wand2, Loader2, MessageSquare, Eye, Bot } from "lucide-react";
+import { Wand2, Square, Eye, Bot } from "lucide-react";
 import Header from "@/components/Header";
 import SettingsModal from "@/components/SettingsModal";
 import HistoryPanel from "@/components/HistoryPanel";
 import InputArea from "@/components/InputArea";
+import OutputOptions from "@/components/OutputOptions";
+import ApiKeyPrompt from "@/components/ApiKeyPrompt";
 import PreviewPanel from "@/components/PreviewPanel";
 import ChatPanel from "@/components/ChatPanel";
 import { Button } from "@/components/ui/button";
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
-import { Textarea } from "@/components/ui/textarea";
-import { DocSettings, ChatMessage, DEFAULT_OPENROUTER_MODEL } from "@/lib/types";
+import {
+  DocSettings,
+  ChatMessage,
+  DEFAULT_OPENROUTER_MODEL,
+  DEFAULT_GEMINI_MODEL,
+  GEMINI_MODEL_LABELS,
+  OPENROUTER_MODEL_LABELS,
+  STYLE_GUIDE_LABELS,
+  AUDIENCE_LABELS,
+  SURFACE_LABELS,
+} from "@/lib/types";
+import { runCompletion, generateRequest } from "@/lib/llm";
 
 const DEFAULT_SETTINGS: DocSettings = {
   styleGuide: "google",
   audience: "developer",
   surface: "api-doc",
   provider: "openrouter",
-  geminiModel: "gemini-2.0-flash-lite",
+  geminiModel: DEFAULT_GEMINI_MODEL,
   openrouterModel: DEFAULT_OPENROUTER_MODEL,
 };
 
+const SETTINGS_STORAGE = "docforge-settings";
 const GEMINI_KEY_STORAGE = "docforge-gemini-key";
 const OPENROUTER_KEY_STORAGE = "docforge-openrouter-key";
 
+/** Reads saved settings, dropping any value no longer offered (models get retired). */
+function loadSettings(): DocSettings {
+  try {
+    const saved = JSON.parse(localStorage.getItem(SETTINGS_STORAGE) || "{}");
+    const pick = <T extends string>(value: unknown, allowed: Record<T, string>, fallback: T): T =>
+      typeof value === "string" && value in allowed ? (value as T) : fallback;
+    return {
+      ...DEFAULT_SETTINGS,
+      provider: saved.provider === "gemini" ? "gemini" : "openrouter",
+      styleGuide: pick(saved.styleGuide, STYLE_GUIDE_LABELS, DEFAULT_SETTINGS.styleGuide),
+      audience: pick(saved.audience, AUDIENCE_LABELS, DEFAULT_SETTINGS.audience),
+      surface: pick(saved.surface, SURFACE_LABELS, DEFAULT_SETTINGS.surface),
+      geminiModel: pick(saved.geminiModel, GEMINI_MODEL_LABELS, DEFAULT_SETTINGS.geminiModel),
+      openrouterModel: pick(saved.openrouterModel, OPENROUTER_MODEL_LABELS, DEFAULT_SETTINGS.openrouterModel),
+      customStyleGuidePrompt:
+        typeof saved.customStyleGuidePrompt === "string" ? saved.customStyleGuidePrompt : undefined,
+    };
+  } catch {
+    return DEFAULT_SETTINGS;
+  }
+}
+
+const docTitle = (md: string) => md.match(/^#\s+(.+)$/m)?.[1]?.trim() || "Untitled Document";
+
 export default function Home() {
   const [settings, setSettings] = useState<DocSettings>(DEFAULT_SETTINGS);
+  const [settingsLoaded, setSettingsLoaded] = useState(false);
   const [geminiKey, setGeminiKey] = useState("");
   const [openrouterKey, setOpenrouterKey] = useState("");
   const [rawInput, setRawInput] = useState("");
   const [userPrompt, setUserPrompt] = useState("");
   const [markdown, setMarkdown] = useState("");
+  // Earlier versions of the document, newest last, for undo.
+  const [versions, setVersions] = useState<string[]>([]);
   const [isGenerating, setIsGenerating] = useState(false);
   const [showSettings, setShowSettings] = useState(false);
   const [showHistory, setShowHistory] = useState(false);
   const [rightTab, setRightTab] = useState<"preview" | "chat">("preview");
+  const abortRef = useRef<AbortController | null>(null);
 
-  // Chat session state
+  // Chat state lives here so it survives switching tabs.
   const [chatMessages, setChatMessages] = useState<ChatMessage[]>([]);
   const [chatSessionId, setChatSessionId] = useState<string | null>(null);
 
   const apiKey = settings.provider === "gemini" ? geminiKey : openrouterKey;
 
   useEffect(() => {
-    const gk = localStorage.getItem(GEMINI_KEY_STORAGE);
-    const ok = localStorage.getItem(OPENROUTER_KEY_STORAGE);
-    if (gk) setGeminiKey(gk);
-    if (ok) setOpenrouterKey(ok);
+    setGeminiKey(localStorage.getItem(GEMINI_KEY_STORAGE) || "");
+    setOpenrouterKey(localStorage.getItem(OPENROUTER_KEY_STORAGE) || "");
+    setSettings(loadSettings());
+    setSettingsLoaded(true);
   }, []);
+
+  useEffect(() => {
+    if (settingsLoaded) localStorage.setItem(SETTINGS_STORAGE, JSON.stringify(settings));
+  }, [settings, settingsLoaded]);
 
   const handleApiKeyChange = (key: string) => {
     if (settings.provider === "gemini") {
@@ -63,15 +107,14 @@ export default function Home() {
     }
   };
 
-  // Save article to history
   const saveArticle = useCallback(
-    async (title: string, md: string) => {
+    async (md: string) => {
       try {
         await fetch("/api/history", {
           method: "POST",
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify({
-            title,
+            title: docTitle(md),
             markdown: md,
             sourcePreview: rawInput.slice(0, 200),
             settings,
@@ -84,53 +127,66 @@ export default function Home() {
     [rawInput, settings]
   );
 
-  const handleGenerate = async () => {
-    if (!apiKey.trim()) {
-      toast.error(
-        `Add your ${settings.provider === "gemini" ? "Gemini" : "OpenRouter"} API key in Settings`
-      );
-      return;
-    }
-    if (!rawInput.trim()) {
-      toast.error("Please provide some input content");
-      return;
-    }
+  /** Generates a new document, or revises the current one when refineInstruction is given. */
+  const generate = async (refineInstruction?: string) => {
+    if (!apiKey.trim() || !rawInput.trim() || isGenerating) return;
 
+    const previous = markdown;
+    const controller = new AbortController();
+    abortRef.current = controller;
     setIsGenerating(true);
-    setMarkdown("");
     setRightTab("preview");
+    if (previous) setVersions((v) => [...v, previous]);
+    setMarkdown("");
+    let partial = "";
 
     try {
-      const res = await fetch("/api/generate", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ apiKey, rawInput, userPrompt, settings }),
-      });
-      const data = await res.json();
-      if (!res.ok) throw new Error(data.error || "Generation failed");
-
-      setMarkdown(data.markdown);
-      toast.success("Documentation generated!");
-
-      // Auto-save to history
-      const docTitle = data.markdown.match(/^#\s+(.+)$/m)?.[1] || "Untitled Document";
-      saveArticle(docTitle, data.markdown);
+      const final = await runCompletion(
+        generateRequest({
+          apiKey,
+          settings,
+          rawInput,
+          userPrompt,
+          ...(refineInstruction ? { previous, refineInstruction } : {}),
+          signal: controller.signal,
+        }),
+        (text) => {
+          partial = text;
+          setMarkdown(text);
+        }
+      );
+      toast.success(refineInstruction ? "Document revised" : "Documentation generated");
+      saveArticle(final);
     } catch (error: unknown) {
-      const message =
-        error instanceof Error ? error.message : "Something went wrong";
-      toast.error(message);
+      if (controller.signal.aborted) {
+        toast("Generation stopped");
+      } else {
+        toast.error(error instanceof Error ? error.message : "Something went wrong");
+      }
+      // Keep partial output if any arrived; otherwise restore the previous document.
+      if (!partial.trim()) {
+        setMarkdown(previous);
+        if (previous) setVersions((v) => v.slice(0, -1));
+      }
     } finally {
+      abortRef.current = null;
       setIsGenerating(false);
     }
   };
 
-  // Load article from history
+  const handleUndo = () => {
+    const prev = versions[versions.length - 1];
+    if (prev === undefined) return;
+    setVersions((v) => v.slice(0, -1));
+    setMarkdown(prev);
+  };
+
   const handleLoadArticle = async (id: string) => {
     try {
       const res = await fetch(`/api/history?id=${id}`);
       const data = await res.json();
       if (!res.ok) throw new Error(data.error || "Failed to load article");
-
+      if (markdown) setVersions((v) => [...v, markdown]);
       setMarkdown(data.article.markdown);
       setRightTab("preview");
       toast.success("Article loaded from history");
@@ -139,13 +195,11 @@ export default function Home() {
     }
   };
 
-  // Load chat session from history
   const handleLoadChat = async (id: string) => {
     try {
       const res = await fetch(`/api/chat-session?id=${id}`);
       const data = await res.json();
       if (!res.ok) throw new Error(data.error || "Failed to load chat");
-
       setChatMessages(data.session.messages || []);
       setChatSessionId(data.session.id);
       setRightTab("chat");
@@ -155,32 +209,26 @@ export default function Home() {
     }
   };
 
-  const handleChatSessionUpdate = useCallback(
-    (sessionId: string, msgs: ChatMessage[]) => {
-      setChatSessionId(sessionId);
-      setChatMessages(msgs);
-    },
-    []
-  );
-
-  const title = markdown.match(/^#\s+(.+)$/m)?.[1] || "Untitled Document";
+  const generateDisabledReason = !apiKey.trim()
+    ? "Add an API key first"
+    : !rawInput.trim()
+      ? "Add source input first"
+      : null;
 
   return (
     <>
       <Toaster
         position="top-right"
         toastOptions={{
-          duration: 3000,
+          duration: 4000,
           style: {
-            background: "hsl(0 0% 7%)",
+            background: "hsl(0 0% 9%)",
             color: "hsl(0 0% 95%)",
-            border: "1px solid hsl(0 0% 14%)",
+            border: "1px solid hsl(0 0% 16%)",
             fontSize: "13px",
           },
         }}
       />
-
-      <div className="ambient-glow" />
 
       <SettingsModal
         open={showSettings}
@@ -198,98 +246,97 @@ export default function Home() {
         onLoadChat={handleLoadChat}
       />
 
-      <div className="relative z-10 flex flex-col h-screen overflow-hidden">
+      <div className="flex flex-col h-dvh">
         <Header
           onSettingsClick={() => setShowSettings(true)}
           onHistoryClick={() => setShowHistory(true)}
         />
 
-        <main className="flex-1 flex flex-col lg:flex-row gap-4 p-4 min-h-0 overflow-hidden">
-          {/* Left — Input */}
-          <div className="flex flex-col gap-3 w-full lg:w-[460px] shrink-0 overflow-y-auto">
+        <main className="flex-1 flex flex-col lg:flex-row gap-4 p-4 min-h-0 overflow-y-auto lg:overflow-hidden">
+          {/* Left — input and options */}
+          <div className="flex flex-col gap-3 w-full lg:w-[460px] shrink-0 lg:overflow-y-auto">
+            {settingsLoaded && !apiKey.trim() && (
+              <ApiKeyPrompt
+                provider={settings.provider}
+                onApiKeyChange={handleApiKeyChange}
+                onOpenSettings={() => setShowSettings(true)}
+              />
+            )}
+
             <InputArea rawInput={rawInput} onInputChange={setRawInput} />
 
-            {/* Instructions */}
-            <Card>
-              <CardHeader className="pb-2 space-y-0">
-                <CardTitle className="text-sm font-medium flex items-center gap-1.5">
-                  <MessageSquare className="h-3.5 w-3.5 text-primary" />
-                  Instructions
-                  <span className="text-muted-foreground/50 font-normal text-xs ml-1">
-                    optional
-                  </span>
-                </CardTitle>
-              </CardHeader>
-              <CardContent className="pt-0">
-                <Textarea
-                  value={userPrompt}
-                  onChange={(e) => setUserPrompt(e.target.value)}
-                  placeholder='e.g. "Write docs only for the auth module" or "Focus on REST API endpoints"'
-                  className="resize-none h-[68px] text-sm"
-                />
-              </CardContent>
-            </Card>
+            <OutputOptions
+              settings={settings}
+              onSettingsChange={setSettings}
+              userPrompt={userPrompt}
+              onUserPromptChange={setUserPrompt}
+            />
 
-            {/* Generate */}
-            <Button
-              onClick={handleGenerate}
-              disabled={isGenerating || !rawInput.trim()}
-              size="lg"
-              className="w-full"
-            >
-              {isGenerating ? (
-                <>
-                  <Loader2 className="h-4 w-4 animate-spin mr-2" />
-                  Generating...
-                </>
-              ) : (
-                <>
+            {isGenerating ? (
+              <Button
+                onClick={() => abortRef.current?.abort()}
+                size="lg"
+                variant="secondary"
+                className="w-full"
+              >
+                <Square className="h-3.5 w-3.5 mr-2 fill-current" />
+                Stop generating
+              </Button>
+            ) : (
+              <div className="space-y-1.5">
+                <Button
+                  onClick={() => generate()}
+                  disabled={!!generateDisabledReason}
+                  size="lg"
+                  className="w-full"
+                >
                   <Wand2 className="h-4 w-4 mr-2" />
-                  Generate Documentation
-                </>
-              )}
-            </Button>
+                  {markdown ? "Regenerate Documentation" : "Generate Documentation"}
+                </Button>
+                {generateDisabledReason && (
+                  <p className="text-xs text-muted-foreground text-center">
+                    {generateDisabledReason}
+                  </p>
+                )}
+              </div>
+            )}
           </div>
 
-          {/* Right — Preview / Chat */}
-          <div className="flex-1 flex flex-col min-h-0 min-w-0 gap-2">
-            {/* Tab switcher */}
-            <Tabs
-              value={rightTab}
-              onValueChange={(v) => setRightTab(v as "preview" | "chat")}
-            >
+          {/* Right — preview / chat */}
+          <div className="flex-1 flex flex-col min-w-0 gap-2 min-h-[75vh] lg:min-h-0">
+            <Tabs value={rightTab} onValueChange={(v) => setRightTab(v as "preview" | "chat")}>
               <TabsList className="h-8 w-fit">
                 <TabsTrigger value="preview" className="text-xs px-3 h-6 gap-1.5">
                   <Eye className="h-3 w-3" />
-                  Preview
+                  Document
                 </TabsTrigger>
-                <TabsTrigger
-                  value="chat"
-                  className="text-xs px-3 h-6 gap-1.5"
-                  disabled={!rawInput.trim()}
-                >
+                <TabsTrigger value="chat" className="text-xs px-3 h-6 gap-1.5">
                   <Bot className="h-3 w-3" />
                   Chat with Source
                 </TabsTrigger>
               </TabsList>
             </Tabs>
 
-            {/* Tab content */}
             <div className="flex-1 flex flex-col min-h-0">
               {rightTab === "preview" ? (
                 <PreviewPanel
                   markdown={markdown}
                   isGenerating={isGenerating}
-                  title={title}
+                  title={docTitle(markdown)}
+                  canUndo={versions.length > 0 && !isGenerating}
+                  onUndo={handleUndo}
+                  onRefine={(instruction) => generate(instruction)}
+                  canRefine={!generateDisabledReason}
                 />
               ) : (
                 <ChatPanel
                   sourceContext={rawInput}
                   settings={settings}
                   apiKey={apiKey}
-                  initialMessages={chatMessages}
+                  messages={chatMessages}
+                  onMessagesChange={setChatMessages}
                   sessionId={chatSessionId}
-                  onSessionUpdate={handleChatSessionUpdate}
+                  onSessionIdChange={setChatSessionId}
                 />
               )}
             </div>

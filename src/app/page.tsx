@@ -14,7 +14,7 @@ import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Textarea } from "@/components/ui/textarea";
-import { DocSettings, ChatMessage } from "@/lib/types";
+import { DocSettings, ChatMessage, DEFAULT_OPENROUTER_MODEL } from "@/lib/types";
 
 const DEFAULT_SETTINGS: DocSettings = {
   styleGuide: "google",
@@ -22,7 +22,7 @@ const DEFAULT_SETTINGS: DocSettings = {
   surface: "api-doc",
   provider: "openrouter",
   geminiModel: "gemini-2.0-flash-lite",
-  openrouterModel: "nvidia/nemotron-3-super-120b-a12b:free",
+  openrouterModel: DEFAULT_OPENROUTER_MODEL,
 };
 
 const GEMINI_KEY_STORAGE = "docforge-gemini-key";

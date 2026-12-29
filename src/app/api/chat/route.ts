@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { GoogleGenerativeAI } from "@google/generative-ai";
-import { ChatMessage } from "@/lib/types";
+import { ChatMessage, DEFAULT_OPENROUTER_MODEL } from "@/lib/types";
 
 export const maxDuration = 60;
 
@@ -91,7 +91,7 @@ async function handleOpenRouter(
       "X-Title": "DocForge",
     },
     body: JSON.stringify({
-      model: model || "nvidia/nemotron-3-super-120b-a12b:free",
+      model: model || DEFAULT_OPENROUTER_MODEL,
       messages: [
         { role: "system", content: systemPrompt },
         ...messages.map((m) => ({ role: m.role, content: m.content })),

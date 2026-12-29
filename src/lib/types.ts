@@ -42,18 +42,20 @@ export const GEMINI_MODEL_LABELS: Record<GeminiModel, string> = {
 };
 
 export type OpenRouterModel =
-  | "nvidia/nemotron-3-super-120b-a12b:free"
-  | "openai/gpt-oss-120b:free"
-  | "google/gemma-4-31b-it:free"
-  | "qwen/qwen3-coder:free"
-  | "qwen/qwen3-next-80b-a3b-instruct:free";
+  | "z-ai/glm-5.3:free"
+  | "nvidia/nemotron-3.5-lightning:free"
+  | "prime-intellect/intellect-4:free"
+  | "nvidia/nemotron-3.5-super-vl:free"
+  | "google/gemma-4-31b-it:free";
+
+export const DEFAULT_OPENROUTER_MODEL: OpenRouterModel = "z-ai/glm-5.3:free";
 
 export const OPENROUTER_MODEL_LABELS: Record<OpenRouterModel, string> = {
-  "nvidia/nemotron-3-super-120b-a12b:free": "NVIDIA Nemotron 3 Super 120B (Free)",
-  "openai/gpt-oss-120b:free": "OpenAI GPT-OSS 120B (Free)",
+  "z-ai/glm-5.3:free": "Z.ai GLM 5.3 (Free)",
+  "nvidia/nemotron-3.5-lightning:free": "NVIDIA Nemotron 3.5 Lightning (Free)",
+  "prime-intellect/intellect-4:free": "Prime Intellect INTELLECT-4 (Free)",
+  "nvidia/nemotron-3.5-super-vl:free": "NVIDIA Nemotron 3.5 Super VL (Free)",
   "google/gemma-4-31b-it:free": "Google Gemma 4 31B (Free)",
-  "qwen/qwen3-coder:free": "Qwen 3 Coder 480B (Free)",
-  "qwen/qwen3-next-80b-a3b-instruct:free": "Qwen 3 Next 80B (Free)",
 };
 
 export interface DocSettings {

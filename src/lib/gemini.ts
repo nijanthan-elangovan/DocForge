@@ -1,6 +1,6 @@
 import { GoogleGenerativeAI } from "@google/generative-ai";
 import { buildSystemPrompt } from "./prompts";
-import { DocSettings } from "./types";
+import { DocSettings, DEFAULT_OPENROUTER_MODEL } from "./types";
 
 export async function generateDocumentation(
   apiKey: string,
@@ -59,7 +59,7 @@ async function generateViaOpenRouter(
       "X-Title": "DocForge",
     },
     body: JSON.stringify({
-      model: model || "nvidia/nemotron-3-super-120b-a12b:free",
+      model: model || DEFAULT_OPENROUTER_MODEL,
       messages: [{ role: "user", content: prompt }],
       temperature: 0.3,
       max_tokens: 8192,
